@@ -1,0 +1,222 @@
+openapi: 3.0.0
+info:
+  title: Book Store Registration API
+  description: API для регистрации новых пользователей в книжном магазине
+  version: 1.0.0
+  contact:
+    name: Book Store Team
+    email: support@bookstore.com
+
+servers:
+  - url: https://api.bookstore.com/v1
+    description: Production server
+  - url: https://demoqa.com
+    description: Demo environment
+
+paths:
+  /register:
+    post:
+      tags:
+        - Authentication
+      summary: Регистрация нового пользователя
+      description: |
+        Создает новую учетную запись пользователя в системе книжного магазина.
+        Требует подтверждения капчи и проверки сложности пароля.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+            examples:
+              ValidRequest:
+                summary: Пример валидного запроса
+                value:
+                  firstName: "Ivan"
+                  lastName: "Ivanov"
+                  userName: "ivanov2024"
+                  password: "SecurePass123!"
+                  recaptchaToken: "03AOLTBLRr4u..."
+      responses:
+        '201':
+          description: Пользователь успешно зарегистрирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationSuccess'
+              examples:
+                SuccessResponse:
+                  summary: Успешная регистрация
+                  value:
+                    success: true
+                    message: "User Register Successfully."
+                    userId: "usr_123456789"
+                    timestamp: "2024-01-15T10:30:00Z"
+        '400':
+          description: Неверный запрос (ошибка валидации)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                PasswordValidationError:
+                  summary: Ошибка валидации пароля
+                  value:
+                    timestamp: "2024-01-15T10:25:00Z"
+                    status: 400
+                    error: "Bad Request"
+                    message: "Password validation failed"
+                    details:
+                      - "Passwords must have at least one non alphanumeric character"
+                      - "Passwords must have at least one digit ('0'-'9')"
+                      - "Passwords must have at least one uppercase ('A'-'Z')"
+                      - "Passwords must have at least one lowercase ('a'-'z')"
+                      - "Passwords must have at least one special character"
+                      - "Password must be eight characters or longer"
+                RecaptchaRequired:
+                  summary: Требуется подтверждение капчи
+                  value:
+                    timestamp: "2024-01-15T10:20:00Z"
+                    status: 400
+                    error: "Bad Request"
+                    message: "Please verify reCaptcha to register!"
+        '409':
+          description: Конфликт - пользователь уже существует
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UserExists:
+                  summary: Пользователь уже существует
+                  value:
+                    timestamp: "2024-01-15T10:15:00Z"
+                    status: 409
+                    error: "Conflict"
+                    message: "User exists!"
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ServerError:
+                  summary: Внутренняя ошибка сервера
+                  value:
+                    timestamp: "2024-01-15T10:10:00Z"
+                    status: 500
+                    error: "Internal Server Error"
+                    message: "An unexpected error occurred during registration"
+
+components:
+  schemas:
+    # Схема для запроса на регистрацию
+    RegistrationRequest:
+      type: object
+      required:
+        - firstName
+        - lastName
+        - userName
+        - password
+        - recaptchaToken
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: "Ivan"
+          description: Имя пользователя
+          pattern: "^[a-zA-Zа-яА-ЯёЁ\\s\\-']+$"
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: "Ivanov"
+          description: Фамилия пользователя
+          pattern: "^[a-zA-Zа-яА-ЯёЁ\\s\\-']+$"
+        userName:
+          type: string
+          minLength: 3
+          maxLength: 30
+          example: "ivanov2024"
+          description: Уникальное имя пользователя
+          pattern: "^[a-zA-Z0-9_\\-\\.]+$"
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          example: "SecurePass123!"
+          description: |
+            Пароль должен содержать:
+            - минимум 8 символов
+            - хотя бы одну цифру (0-9)
+            - хотя бы одну заглавную букву (A-Z)
+            - хотя бы одну строчную букву (a-z)
+            - хотя бы один специальный символ
+            - хотя бы один не-алфавитно-цифровой символ
+          pattern: "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>\\/?])(?=.*[^a-zA-Z0-9]).{8,}$"
+        recaptchaToken:
+          type: string
+          description: Токен подтверждения reCAPTCHA
+          example: "03AOLTBLRr4u..."
+
+    # Схема для успешного ответа
+    RegistrationSuccess:
+      type: object
+      required:
+        - success
+        - message
+        - userId
+      properties:
+        success:
+          type: boolean
+          example: true
+          description: Флаг успешной регистрации
+        message:
+          type: string
+          example: "User Register Successfully."
+          description: Сообщение об успешной регистрации
+        userId:
+          type: string
+          example: "usr_123456789"
+          description: Уникальный идентификатор пользователя
+        timestamp:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+          description: Время регистрации
+
+    # Общая схема для ошибок
+    ErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - status
+        - error
+        - message
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:25:00Z"
+          description: Время возникновения ошибки
+        status:
+          type: integer
+          example: 400
+          description: HTTP статус код
+        error:
+          type: string
+          example: "Bad Request"
+          description: Текст ошибки
+        message:
+          type: string
+          example: "Password validation failed"
+          description: Детальное сообщение об ошибке
+        details:
+          type: array
+          items:
+            type: string
+          description: Дополнительные детали ошибки
+          example:
+            - "Passwords must have at least one uppercase letter"
